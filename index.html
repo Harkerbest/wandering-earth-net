@@ -1,196 +1,56 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="zh-CN">
 <head>
-    <meta charset="UTF-8">
-    <title>流浪地球 - 活体粒子行星</title>
-    <style>
-        body { margin: 0; background-color: #000; overflow: hidden; }
-        canvas { display: block; }
-        #ui {
-            position: absolute;
-            top: 40px; left: 40px;
-            color: #44ccff;
-            font-family: 'Segoe UI', sans-serif;
-            pointer-events: none;
-            letter-spacing: 3px;
-            text-shadow: 0 0 15px rgba(0,180,255,0.7);
-        }
-    </style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#03060a">
+  <title>流浪地球 · 行星发动机</title>
+  <link rel="icon" href="./assets/mark.svg">
+  <link rel="stylesheet" href="./style.css">
+  <script type="importmap">{"imports":{"three":"./vendor/build/three.module.min.js"}}</script>
+  <script type="module" src="./src/main.js"></script>
 </head>
 <body>
-    <div id="ui">
-        <div style="font-size: 20px; font-weight: 800;">UEG - ACTIVE PLANET CORE</div>
-        <div style="font-size: 10px; opacity: 0.6;">SURFACE TURBULENCE: ACTIVE | FLOW: STABLE</div>
+  <canvas id="space" aria-label="地球与行星发动机三维视图"></canvas>
+  <aside id="stations" aria-label="发动机地理分布" hidden>
+    <div class="legend">
+      推进 <b id="main-count"></b>　转向 <b id="steering-count"></b>
+      <span>站点为地理近似位置</span>
+      <button id="export">导出模拟坐标 ↓</button>
     </div>
-
-    <script type="importmap">
-        {
-            "imports": {
-                "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
-                "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
-            }
-        }
-    </script>
-
-    <script type="module">
-        import * as THREE from 'three';
-        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-
-        // --- 1. 场景基础 ---
-        const scene = new THREE.Scene();
-        const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 3000);
-        const renderer = new THREE.WebGLRenderer({ antialias: true });
-        renderer.setSize(window.innerWidth, window.innerHeight);
-        renderer.setPixelRatio(window.devicePixelRatio);
-        document.body.appendChild(renderer.domElement);
-
-        const controls = new OrbitControls(camera, renderer.domElement);
-        controls.enableDamping = true;
-
-        // --- 2. 动态粒子地球 ---
-        const earthCount = 80000;
-        const earthGeo = new THREE.BufferGeometry();
-        const earthPos = new Float32Array(earthCount * 3);
-        const earthColors = new Float32Array(earthCount * 3);
-        const earthRefPos = new Float32Array(earthCount * 3); // 记录初始参考位置
-        const earthSpeeds = new Float32Array(earthCount);    // 每个粒子的运动速度
-
-        for (let i = 0; i < earthCount; i++) {
-            const rho = 6; 
-            const theta = Math.random() * Math.PI * 2;
-            const phi = Math.acos(2 * Math.random() - 1);
-            
-            const x = rho * Math.sin(phi) * Math.cos(theta);
-            const y = rho * Math.sin(phi) * Math.sin(theta);
-            const z = rho * Math.cos(phi);
-
-            earthPos[i*3] = earthRefPos[i*3] = x;
-            earthPos[i*3+1] = earthRefPos[i*3+1] = y;
-            earthPos[i*3+2] = earthRefPos[i*3+2] = z;
-
-            earthSpeeds[i] = Math.random() * 0.5 + 0.5;
-
-            // 颜色：冷色调，暗蓝与青色
-            const c = Math.random();
-            earthColors[i*3] = 0; 
-            earthColors[i*3+1] = c * 0.15 + 0.05; 
-            earthColors[i*3+2] = c * 0.4 + 0.2;
-        }
-        
-        earthGeo.setAttribute('position', new THREE.BufferAttribute(earthPos, 3));
-        earthGeo.setAttribute('color', new THREE.BufferAttribute(earthColors, 3));
-        
-        const earthPoints = new THREE.Points(earthGeo, new THREE.PointsMaterial({
-            size: 0.025, vertexColors: true, transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false
-        }));
-        scene.add(earthPoints);
-
-        // --- 3. 体积感慢速火焰 ---
-        const flameCount = 50000;
-        const flameGeo = new THREE.BufferGeometry();
-        const fPos = new Float32Array(flameCount * 3);
-        const fAttr = new Float32Array(flameCount * 4); 
-
-        const initFlameParticle = (i, isInitial = false) => {
-            const angle = Math.random() * Math.PI * 2;
-            const radius = Math.sqrt(Math.random()) * 2.5; 
-            fPos[i*3] = Math.cos(angle) * radius;
-            fPos[i*3+1] = Math.sin(angle) * radius;
-            fPos[i*3+2] = -5.8;
-            fAttr[i*4] = Math.random() * 0.05 + 0.02; // 极慢
-            fAttr[i*4+1] = angle;
-            fAttr[i*4+2] = radius;
-            fAttr[i*4+3] = Math.random() * Math.PI * 2;
-            if(isInitial) fPos[i*3+2] -= Math.random() * 120;
-        };
-
-        for (let i = 0; i < flameCount; i++) initFlameParticle(i, true);
-        flameGeo.setAttribute('position', new THREE.BufferAttribute(fPos, 3));
-        const flameSystem = new THREE.Points(flameGeo, new THREE.PointsMaterial({
-            color: 0x00b4ff, size: 0.14, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false
-        }));
-        scene.add(flameSystem);
-
-        // --- 4. 核心发光 ---
-        const canvas = document.createElement('canvas');
-        canvas.width = 64; canvas.height = 64;
-        const ctx = canvas.getContext('2d');
-        const g = ctx.createRadialGradient(32,32,0, 32,32,32);
-        g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.4, 'rgba(0,180,255,0.3)'); g.addColorStop(1, 'rgba(0,0,0,0)');
-        ctx.fillStyle = g; ctx.fillRect(0,0,64,64);
-        const sprite = new THREE.Sprite(new THREE.SpriteMaterial({map: new THREE.CanvasTexture(canvas), blending: THREE.AdditiveBlending, depthWrite: false}));
-        sprite.scale.set(12,12,1); sprite.position.set(0,0,-5.8);
-        scene.add(sprite);
-
-        camera.position.set(20, 10, 25);
-
-        // --- 5. 动画逻辑 ---
-        function animate() {
-            requestAnimationFrame(animate);
-            const time = Date.now() * 0.001;
-
-            // --- 地球粒子运动逻辑 ---
-            const ePos = earthGeo.attributes.position.array;
-            for (let i = 0; i < earthCount; i++) {
-                const ox = earthRefPos[i*3];
-                const oy = earthRefPos[i*3+1];
-                const oz = earthRefPos[i*3+2];
-                const s = earthSpeeds[i];
-
-                // 1. 表面流动扰动 (Noise-like jitter)
-                const offset = Math.sin(time * s + i) * 0.05;
-                
-                // 2. 差异化自转 (让不同层级的粒子旋转速度略有不同)
-                const angleOffset = time * 0.05 * s;
-                const cosA = Math.cos(angleOffset);
-                const sinA = Math.sin(angleOffset);
-                
-                // 绕 Y 轴旋转
-                const rx = ox * cosA - oz * sinA;
-                const rz = ox * sinA + oz * cosA;
-
-                // 3. 呼吸感 (径向轻微起伏)
-                const pulse = 1 + Math.sin(time * 0.5 + i * 0.01) * 0.01;
-
-                ePos[i*3] = rx * pulse + (Math.cos(time + i) * 0.01);
-                ePos[i*3+1] = oy * pulse + (Math.sin(time + i) * 0.01);
-                ePos[i*3+2] = rz * pulse;
-            }
-            earthGeo.attributes.position.needsUpdate = true;
-
-            // --- 火焰粒子运动逻辑 ---
-            const fP = flameGeo.attributes.position.array;
-            for (let i = 0; i < flameCount; i++) {
-                const speed = fAttr[i*4];
-                const startAngle = fAttr[i*4+1];
-                const startR = fAttr[i*4+2];
-                const phase = fAttr[i*4+3];
-
-                fP[i*3+2] -= speed; // Z轴推进
-                const dist = Math.abs(fP[i*3+2] + 5.8);
-
-                const rotation = dist * 0.015 + time * 0.05;
-                const spread = 1.0 + dist * 0.045;
-                const noise = Math.sin(time * 0.5 + dist * 0.1 + phase) * (dist * 0.03);
-
-                fP[i*3] = Math.cos(startAngle + rotation) * (startR * spread) + noise;
-                fP[i*3+1] = Math.sin(startAngle + rotation) * (startR * spread) + noise;
-
-                if (fP[i*3+2] < -130) initFlameParticle(i);
-            }
-            flameGeo.attributes.position.needsUpdate = true;
-
-            controls.update();
-            renderer.render(scene, camera);
-        }
-
-        window.addEventListener('resize', () => {
-            camera.aspect = window.innerWidth / window.innerHeight;
-            camera.updateProjectionMatrix();
-            renderer.setSize(window.innerWidth, window.innerHeight);
-        });
-
-        animate();
-    </script>
+  </aside>
+  <header>
+    <h1><img src="./assets/mark.svg" alt="" width="52" height="52">
+      <span><strong>流 浪 地 球</strong><small lang="en">THE WANDERING EARTH</small></span>
+    </h1>
+    <nav aria-label="显示与声音">
+      <button id="pins" aria-label="显示站点" aria-pressed="false"><svg><use href="./assets/icons.svg#MapPin"/></svg></button>
+      <button id="sound" aria-label="开启声音" aria-pressed="false"><svg><use href="./assets/icons.svg#VolumeX"/></svg></button>
+      <button id="hud" aria-label="隐藏界面" aria-pressed="false"><svg><use href="./assets/icons.svg#Eye"/></svg></button>
+      <button id="screen" aria-label="全屏"><svg><use href="./assets/icons.svg#Maximize"/></svg></button>
+    </nav>
+  </header>
+  <footer>
+    <section class="fleet" aria-label="运行状态">
+      <div class="label"><span id="led"></span>行星发动机</div>
+      <div class="count"><span id="count"></span><span class="total"></span></div>
+    </section>
+    <div class="dock" role="group" aria-label="场景控制">
+      <button id="play" aria-label="暂停"><svg><use href="./assets/icons.svg#Pause"/></svg></button>
+      <i></i>
+      <button data-view="wide" aria-pressed="true"><svg><use href="./assets/icons.svg#Globe"/></svg>全景</button>
+      <button data-view="orbit" aria-pressed="false"><svg><use href="./assets/icons.svg#Orbit"/></svg>近轨</button>
+      <button data-view="equator" aria-pressed="false"><svg><use href="./assets/icons.svg#Earth"/></svg>赤道</button>
+      <button data-view="jets" aria-pressed="false"><svg><use href="./assets/icons.svg#Flame"/></svg>喷流</button>
+      <i></i>
+      <button id="reset" aria-label="重置视角"><svg><use href="./assets/icons.svg#RotateCcw"/></svg></button>
+    </div>
+    <section class="thrust">
+      <label class="label" for="power">推进功率<output for="power" id="readout">100%</output></label>
+      <div class="meter"><input id="power" type="range" min="0" max="100" step="1" value="100"></div>
+    </section>
+  </footer>
+  <div id="status" role="status">正在载入地球</div>
+  <noscript>请启用 JavaScript 以查看三维场景。</noscript>
 </body>
 </html>
